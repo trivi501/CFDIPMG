@@ -45,4 +45,10 @@ return [
         'token' => env('PAGOS_API_TOKEN'),
     ],
 
+    // Claves SAT del concepto en las facturas del portal de autofacturación. Valídalas con el contador.
+    'autofactura' => [
+        'clave_producto' => env('AUTOFACTURA_CLAVE_PRODUCTO', '93161700'),
+        'clave_unidad' => env('AUTOFACTURA_CLAVE_UNIDAD', 'E48'),
+    ],
+
 ];
