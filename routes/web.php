@@ -33,6 +33,9 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
+    // El cierre por inactividad la llama mientras hay actividad, para renovar la sesión.
+    Route::get('sesion/mantener', fn () => response()->noContent())->name('sesion.mantener');
+
     Route::middleware('permission:receipts.view')->group(function () {
         Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
         Route::get('receipts/pagos-generales', [ReceiptLookupController::class, 'index'])
