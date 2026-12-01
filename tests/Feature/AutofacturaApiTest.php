@@ -170,10 +170,17 @@ class AutofacturaApiTest extends TestCase
     public function test_factura_un_concepto_por_cuenta_con_las_claves_del_portal(): void
     {
         $this->fingir($this->pago(['conceptos' => [
-            ['cuenta_codigo' => '4112-01', 'concepto' => 'Predial 2026', 'cantidad' => 1, 'monto' => 1000],
-            ['cuenta_codigo' => '4171-02', 'concepto' => 'Recargos predial', 'cantidad' => 1, 'monto' => 250.5],
-            ['cuenta_codigo' => '4999-00', 'concepto' => 'Cuenta en cero', 'cantidad' => 1, 'monto' => 0],
+            ['cuenta_codigo' => '4112-01', 'cuenta_descripcion' => 'Predial 2026', 'concepto' => 'Escritura 13545, volumen 412', 'cantidad' => 1, 'monto' => 1000],
+            ['cuenta_codigo' => '4171-02', 'cuenta_descripcion' => '', 'concepto' => 'Recargos predial', 'cantidad' => 1, 'monto' => 250.5],
+            ['cuenta_codigo' => '4999-00', 'cuenta_descripcion' => 'Cuenta en cero', 'concepto' => 'x', 'cantidad' => 1, 'monto' => 0],
         ]]));
+
+        $this->api('consulta', ['folio' => 'PAG-000100', 'monto' => 1250.5])
+            ->assertOk()
+            ->assertJsonPath('conceptos', [
+                ['descripcion' => 'Predial 2026', 'monto' => 1000],
+                ['descripcion' => 'Recargos predial', 'monto' => 250.5],
+            ]);
 
         $this->api('facturar', $this->datosFiscales())->assertCreated();
 
@@ -195,13 +202,14 @@ class AutofacturaApiTest extends TestCase
     public function test_si_las_cuentas_no_suman_lo_pagado_factura_un_solo_concepto_por_el_total(): void
     {
         $this->fingir($this->pago(['conceptos' => [
-            ['cuenta_codigo' => '4112-01', 'concepto' => 'Predial 2026', 'cantidad' => 1, 'monto' => 2000],
+            ['cuenta_codigo' => '4112-01', 'cuenta_descripcion' => 'Predial 2026', 'concepto' => 'Escritura 13545', 'cantidad' => 1, 'monto' => 2000],
         ]]));
 
         $this->api('facturar', $this->datosFiscales())->assertCreated();
 
         Http::assertSent(fn (Request $request) => $request->url() === 'https://www.facturapi.io/v2/invoices'
             && count($request['items']) === 1
+            && $request['items'][0]['product']['description'] === 'Predial 2026'
             && $request['items'][0]['product']['price'] === 1250.5
             && $request['items'][0]['product']['product_key'] === '93161700'
             && $request['items'][0]['product']['unit_key'] === 'E48');

@@ -34,7 +34,9 @@ class AutofacturaService
     ) {}
 
     /**
-     * @return array{folio: string, fecha: string|null, monto: float, concepto: string|null, facturado: bool, puede_facturar: bool, motivo: string|null}
+     * `conceptos` son los mismos que llevará la factura, para que el contribuyente vea qué va a facturar.
+     *
+     * @return array{folio: string, fecha: string|null, monto: float, concepto: string|null, conceptos: list<array{descripcion: string, monto: float}>, facturado: bool, puede_facturar: bool, motivo: string|null}
      */
     public function consultar(string $folio, float $monto): array
     {
@@ -48,6 +50,10 @@ class AutofacturaService
             'fecha' => $pago['fecha'] ?? null,
             'monto' => (float) $pago['monto'],
             'concepto' => $pago['descripcion'] ?? null,
+            'conceptos' => array_map(
+                fn (array $linea) => ['descripcion' => $linea['description'], 'monto' => $linea['unit_price']],
+                $this->conceptos($pago, $folio, avisar: false),
+            ),
             'facturado' => $facturado,
             'puede_facturar' => $motivo === null,
             'motivo' => $motivo,
@@ -227,14 +233,15 @@ class AutofacturaService
     }
 
     /**
-     * Un concepto por cada cuenta del recibo, todos con las mismas claves SAT. Si las cuentas no
-     * suman lo pagado (p. ej. por un descuento), un solo concepto por el total del recibo, para que
-     * la factura nunca ampare un monto distinto del cobrado.
+     * Un concepto por cada cuenta contable del recibo, con el nombre de la cuenta y las mismas claves
+     * SAT. Si las cuentas no suman lo pagado (p. ej. por un descuento), un solo concepto por el total
+     * del recibo, para que la factura nunca ampare un monto distinto del cobrado.
      *
      * @param  array<string, mixed>  $pago
+     * @param  bool  $avisar  deja en el log cuando las cuentas no suman lo pagado (solo al timbrar)
      * @return list<array{description: string, sat_product_key: string, sat_unit_key: string, quantity: float, unit_price: float}>
      */
-    protected function conceptos(array $pago, string $folio): array
+    protected function conceptos(array $pago, string $folio, bool $avisar = true): array
     {
         $claves = [
             'sat_product_key' => (string) config('services.autofactura.clave_producto'),
@@ -251,7 +258,10 @@ class AutofacturaService
                 continue;
             }
 
-            $nombre = trim((string) ($cuenta['concepto'] ?? '')) ?: trim((string) ($cuenta['cuenta_codigo'] ?? '')) ?: 'Pago';
+            $nombre = trim((string) ($cuenta['cuenta_descripcion'] ?? ''))
+                ?: trim((string) ($cuenta['concepto'] ?? ''))
+                ?: trim((string) ($cuenta['cuenta_codigo'] ?? ''))
+                ?: 'Pago';
             $lineas[] = ['description' => mb_substr($nombre, 0, 1000), ...$claves, 'unit_price' => $monto];
         }
 
@@ -259,7 +269,7 @@ class AutofacturaService
             return $lineas;
         }
 
-        if ($lineas !== []) {
+        if ($lineas !== [] && $avisar) {
             logger()->warning('Autofactura: las cuentas del recibo no suman lo pagado; se factura en un solo concepto.', [
                 'folio' => $folio,
                 'monto' => $total,
@@ -267,8 +277,11 @@ class AutofacturaService
             ]);
         }
 
+        // Sin desglose que cuadre: un solo concepto con los nombres de las cuentas (o la descripción del pago si no hay cuentas).
+        $nombres = implode(', ', array_unique(array_column($lineas, 'description')));
+
         return [[
-            'description' => trim(($pago['descripcion'] ?? 'Pago').' · Recibo '.$folio),
+            'description' => mb_substr($nombres !== '' ? $nombres : trim(($pago['descripcion'] ?? 'Pago').' · Recibo '.$folio), 0, 1000),
             ...$claves,
             'unit_price' => $total,
         ]];
