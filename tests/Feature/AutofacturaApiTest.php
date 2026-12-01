@@ -167,6 +167,46 @@ class AutofacturaApiTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/invoices/inv_1/email'));
     }
 
+    public function test_factura_un_concepto_por_cuenta_con_las_claves_del_portal(): void
+    {
+        $this->fingir($this->pago(['conceptos' => [
+            ['cuenta_codigo' => '4112-01', 'concepto' => 'Predial 2026', 'cantidad' => 1, 'monto' => 1000],
+            ['cuenta_codigo' => '4171-02', 'concepto' => 'Recargos predial', 'cantidad' => 1, 'monto' => 250.5],
+            ['cuenta_codigo' => '4999-00', 'concepto' => 'Cuenta en cero', 'cantidad' => 1, 'monto' => 0],
+        ]]));
+
+        $this->api('facturar', $this->datosFiscales())->assertCreated();
+
+        Http::assertSent(function (Request $request) {
+            if ($request->url() !== 'https://www.facturapi.io/v2/invoices') {
+                return false;
+            }
+
+            $productos = array_column($request['items'], 'product');
+
+            return count($productos) === 2
+                && array_column($productos, 'description') === ['Predial 2026', 'Recargos predial']
+                && array_column($productos, 'price') === [1000.0, 250.5]
+                && array_unique(array_column($productos, 'product_key')) === ['93161700']
+                && array_unique(array_column($productos, 'unit_key')) === ['E48'];
+        });
+    }
+
+    public function test_si_las_cuentas_no_suman_lo_pagado_factura_un_solo_concepto_por_el_total(): void
+    {
+        $this->fingir($this->pago(['conceptos' => [
+            ['cuenta_codigo' => '4112-01', 'concepto' => 'Predial 2026', 'cantidad' => 1, 'monto' => 2000],
+        ]]));
+
+        $this->api('facturar', $this->datosFiscales())->assertCreated();
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://www.facturapi.io/v2/invoices'
+            && count($request['items']) === 1
+            && $request['items'][0]['product']['price'] === 1250.5
+            && $request['items'][0]['product']['product_key'] === '93161700'
+            && $request['items'][0]['product']['unit_key'] === 'E48');
+    }
+
     public function test_no_se_factura_dos_veces(): void
     {
         $this->fingir($this->pago());

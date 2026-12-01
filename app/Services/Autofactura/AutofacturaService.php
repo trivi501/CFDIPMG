@@ -201,13 +201,7 @@ class AutofacturaService
             $cliente->fill([...$datos, 'facturapi_customer_id' => null])->save();
         }
 
-        $invoice = $this->invoices->generate($recibo, $cliente, [[
-            'description' => trim(($pago['descripcion'] ?? 'Pago').' · Recibo '.$recibo->external_id),
-            'sat_product_key' => (string) config('services.autofactura.clave_producto'),
-            'sat_unit_key' => (string) config('services.autofactura.clave_unidad'),
-            'quantity' => 1,
-            'unit_price' => (float) $pago['monto'],
-        ]], [
+        $invoice = $this->invoices->generate($recibo, $cliente, $this->conceptos($pago, $recibo->external_id), [
             'payment_form' => $this->formaDePago($pago),
             'payment_method' => 'PUE',
             'use' => $fiscales['uso'],
@@ -230,6 +224,54 @@ class AutofacturaService
         }
 
         return $invoice;
+    }
+
+    /**
+     * Un concepto por cada cuenta del recibo, todos con las mismas claves SAT. Si las cuentas no
+     * suman lo pagado (p. ej. por un descuento), un solo concepto por el total del recibo, para que
+     * la factura nunca ampare un monto distinto del cobrado.
+     *
+     * @param  array<string, mixed>  $pago
+     * @return list<array{description: string, sat_product_key: string, sat_unit_key: string, quantity: float, unit_price: float}>
+     */
+    protected function conceptos(array $pago, string $folio): array
+    {
+        $claves = [
+            'sat_product_key' => (string) config('services.autofactura.clave_producto'),
+            'sat_unit_key' => (string) config('services.autofactura.clave_unidad'),
+            'quantity' => 1.0,
+        ];
+        $total = round((float) $pago['monto'], 2);
+        $lineas = [];
+
+        foreach (is_array($pago['conceptos'] ?? null) ? $pago['conceptos'] : [] as $cuenta) {
+            $monto = is_array($cuenta) ? round((float) ($cuenta['monto'] ?? 0), 2) : 0.0;
+
+            if ($monto <= 0) {
+                continue;
+            }
+
+            $nombre = trim((string) ($cuenta['concepto'] ?? '')) ?: trim((string) ($cuenta['cuenta_codigo'] ?? '')) ?: 'Pago';
+            $lineas[] = ['description' => mb_substr($nombre, 0, 1000), ...$claves, 'unit_price' => $monto];
+        }
+
+        if ($lineas !== [] && abs(array_sum(array_column($lineas, 'unit_price')) - $total) < 0.005) {
+            return $lineas;
+        }
+
+        if ($lineas !== []) {
+            logger()->warning('Autofactura: las cuentas del recibo no suman lo pagado; se factura en un solo concepto.', [
+                'folio' => $folio,
+                'monto' => $total,
+                'suma_cuentas' => array_sum(array_column($lineas, 'unit_price')),
+            ]);
+        }
+
+        return [[
+            'description' => trim(($pago['descripcion'] ?? 'Pago').' · Recibo '.$folio),
+            ...$claves,
+            'unit_price' => $total,
+        ]];
     }
 
     /**
