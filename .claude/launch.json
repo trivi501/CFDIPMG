@@ -16,6 +16,20 @@
             ],
             "port": 8010,
             "autoPort": false
+        },
+        {
+            "name": "facturaciongpe",
+            "runtimeExecutable": "cmd",
+            "runtimeArgs": ["/c", "cd /d C:\\laragon\\www\\facturaciongpe&& php artisan serve --port=8020"],
+            "port": 8020,
+            "autoPort": false
+        },
+        {
+            "name": "siemg-api",
+            "runtimeExecutable": "cmd",
+            "runtimeArgs": ["/c", "cd /d C:\\laragon\\www\\siemg&& php artisan serve --port=8080"],
+            "port": 8080,
+            "autoPort": false
         }
     ]
 }
