@@ -92,7 +92,7 @@ class ReceiptLookupController extends Controller
                 'customer_payload' => $pago,
                 'amount' => $pago['monto'] ?? 0,
                 'currency' => 'MXN',
-                'concept' => $pago['descripcion'] ?? null,
+                'concept' => PaymentReceipt::conceptoDelPago((string) ($pago['folio'] ?? $data['folio']), $pago['descripcion'] ?? null),
                 'payment_method' => $pago['formas_pago'][0]['forma_pago'] ?? null,
                 'payment_date' => $pago['fecha'] ?? null,
                 'status' => 'pending',

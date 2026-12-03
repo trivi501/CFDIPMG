@@ -49,7 +49,7 @@ class AutofacturaService
             'folio' => $folio,
             'fecha' => $pago['fecha'] ?? null,
             'monto' => (float) $pago['monto'],
-            'concepto' => $pago['descripcion'] ?? null,
+            'concepto' => PaymentReceipt::conceptoDelPago($folio, $pago['descripcion'] ?? null),
             'conceptos' => array_map(
                 fn (array $linea) => ['descripcion' => $linea['description'], 'monto' => $linea['unit_price']],
                 $this->conceptos($pago, $folio, avisar: false),
@@ -175,7 +175,7 @@ class AutofacturaService
                 'customer_payload' => $pago,
                 'amount' => $pago['monto'],
                 'currency' => 'MXN',
-                'concept' => $pago['descripcion'] ?? null,
+                'concept' => PaymentReceipt::conceptoDelPago($folio, $pago['descripcion'] ?? null),
                 'payment_method' => $pago['formas_pago'][0]['forma_pago'] ?? null,
                 'payment_date' => $pago['fecha'] ?? null,
                 'status' => 'pending',
@@ -233,9 +233,10 @@ class AutofacturaService
     }
 
     /**
-     * Un concepto por cada cuenta contable del recibo, con el nombre de la cuenta y las mismas claves
-     * SAT. Si las cuentas no suman lo pagado (p. ej. por un descuento), un solo concepto por el total
-     * del recibo, para que la factura nunca ampare un monto distinto del cobrado.
+     * Los recibos de predial (folio PAG-…) llevan un solo concepto, PAGO IMPUESTO PREDIAL, por el total.
+     * Los demás, un concepto por cada cuenta contable del recibo, con el nombre de la cuenta y las mismas
+     * claves SAT. Si las cuentas no suman lo pagado (p. ej. por un descuento), un solo concepto por el
+     * total del recibo, para que la factura nunca ampare un monto distinto del cobrado.
      *
      * @param  array<string, mixed>  $pago
      * @param  bool  $avisar  deja en el log cuando las cuentas no suman lo pagado (solo al timbrar)
@@ -249,6 +250,11 @@ class AutofacturaService
             'quantity' => 1.0,
         ];
         $total = round((float) $pago['monto'], 2);
+
+        if (PaymentReceipt::esPredial($folio)) {
+            return [['description' => PaymentReceipt::CONCEPTO_PREDIAL, ...$claves, 'unit_price' => $total]];
+        }
+
         $lineas = [];
 
         foreach (is_array($pago['conceptos'] ?? null) ? $pago['conceptos'] : [] as $cuenta) {

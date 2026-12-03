@@ -169,20 +169,21 @@ class AutofacturaApiTest extends TestCase
 
     public function test_factura_un_concepto_por_cuenta_con_las_claves_del_portal(): void
     {
-        $this->fingir($this->pago(['conceptos' => [
+        // Folio que no es de predial: los de predial (PAG-) llevan un solo concepto fijo.
+        $this->fingir($this->pago(['folio' => 'CG-000200', 'conceptos' => [
             ['cuenta_codigo' => '4112-01', 'cuenta_descripcion' => 'Predial 2026', 'concepto' => 'Escritura 13545, volumen 412', 'cantidad' => 1, 'monto' => 1000],
             ['cuenta_codigo' => '4171-02', 'cuenta_descripcion' => '', 'concepto' => 'Recargos predial', 'cantidad' => 1, 'monto' => 250.5],
             ['cuenta_codigo' => '4999-00', 'cuenta_descripcion' => 'Cuenta en cero', 'concepto' => 'x', 'cantidad' => 1, 'monto' => 0],
         ]]));
 
-        $this->api('consulta', ['folio' => 'PAG-000100', 'monto' => 1250.5])
+        $this->api('consulta', ['folio' => 'CG-000200', 'monto' => 1250.5])
             ->assertOk()
             ->assertJsonPath('conceptos', [
                 ['descripcion' => 'Predial 2026', 'monto' => 1000],
                 ['descripcion' => 'Recargos predial', 'monto' => 250.5],
             ]);
 
-        $this->api('facturar', $this->datosFiscales())->assertCreated();
+        $this->api('facturar', $this->datosFiscales(['folio' => 'CG-000200']))->assertCreated();
 
         Http::assertSent(function (Request $request) {
             if ($request->url() !== 'https://www.facturapi.io/v2/invoices') {
@@ -201,11 +202,11 @@ class AutofacturaApiTest extends TestCase
 
     public function test_si_las_cuentas_no_suman_lo_pagado_factura_un_solo_concepto_por_el_total(): void
     {
-        $this->fingir($this->pago(['conceptos' => [
+        $this->fingir($this->pago(['folio' => 'CG-000200', 'conceptos' => [
             ['cuenta_codigo' => '4112-01', 'cuenta_descripcion' => 'Predial 2026', 'concepto' => 'Escritura 13545', 'cantidad' => 1, 'monto' => 2000],
         ]]));
 
-        $this->api('facturar', $this->datosFiscales())->assertCreated();
+        $this->api('facturar', $this->datosFiscales(['folio' => 'CG-000200']))->assertCreated();
 
         Http::assertSent(fn (Request $request) => $request->url() === 'https://www.facturapi.io/v2/invoices'
             && count($request['items']) === 1
@@ -213,6 +214,27 @@ class AutofacturaApiTest extends TestCase
             && $request['items'][0]['product']['price'] === 1250.5
             && $request['items'][0]['product']['product_key'] === '93161700'
             && $request['items'][0]['product']['unit_key'] === 'E48');
+    }
+
+    public function test_un_recibo_de_predial_se_factura_como_pago_impuesto_predial(): void
+    {
+        $this->fingir($this->pago(['conceptos' => [
+            ['cuenta_codigo' => '4112-01', 'cuenta_descripcion' => 'Predial 2026', 'concepto' => 'Escritura 13545', 'cantidad' => 1, 'monto' => 1000],
+            ['cuenta_codigo' => '4171-02', 'cuenta_descripcion' => 'Recargos predial', 'concepto' => 'x', 'cantidad' => 1, 'monto' => 250.5],
+        ]]));
+
+        $this->api('consulta', ['folio' => 'pag-000100', 'monto' => 1250.5])
+            ->assertOk()
+            ->assertJsonPath('concepto', 'PAGO IMPUESTO PREDIAL')
+            ->assertJsonPath('conceptos', [['descripcion' => 'PAGO IMPUESTO PREDIAL', 'monto' => 1250.5]]);
+
+        $this->api('facturar', $this->datosFiscales())->assertCreated();
+
+        $this->assertSame('PAGO IMPUESTO PREDIAL', PaymentReceipt::where('external_id', 'PAG-000100')->value('concept'));
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://www.facturapi.io/v2/invoices'
+            && count($request['items']) === 1
+            && $request['items'][0]['product']['description'] === 'PAGO IMPUESTO PREDIAL'
+            && $request['items'][0]['product']['price'] === 1250.5);
     }
 
     public function test_no_se_factura_dos_veces(): void

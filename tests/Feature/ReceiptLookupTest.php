@@ -77,6 +77,18 @@ class ReceiptLookupTest extends TestCase
         $this->assertSame('pending', $receipt->status);
         $this->assertSame('pagos_municipales', $receipt->source_system);
         $this->assertEquals(5280.86, (float) $receipt->amount);
+        $this->assertSame('PAGO IMPUESTO PREDIAL', $receipt->concept);
+    }
+
+    public function test_a_folio_that_is_not_predial_keeps_the_payment_description_as_concept(): void
+    {
+        Http::fake([
+            'localhost:8080/api/pagos/CG-000099' => Http::response($this->pagoPayload(['folio' => 'CG-000099', 'descripcion' => 'Licencia de funcionamiento']), 200),
+        ]);
+
+        $this->actingAs($this->billingUser())->post('/receipts/lookup', ['folio' => 'CG-000099']);
+
+        $this->assertSame('Licencia de funcionamiento', PaymentReceipt::where('external_id', 'CG-000099')->value('concept'));
     }
 
     public function test_it_shows_an_error_when_the_folio_does_not_exist(): void
