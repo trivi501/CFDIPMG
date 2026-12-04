@@ -6,6 +6,7 @@ use App\Models\Apoyo;
 use App\Models\Area;
 use App\Models\Invoice;
 use App\Models\PaymentReceipt;
+use App\Models\PersonaApoya;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -19,6 +20,9 @@ class DashboardController extends Controller
 
     /** Las fechas se guardan en UTC; los meses se cuentan en hora local. */
     public const ZONA = 'America/Mexico_City';
+
+    /** Barras como máximo en la gráfica por persona que apoya; el resto se suma en "Otras". */
+    public const MAX_BARRAS = 12;
 
     public function __invoke(Request $request): Response
     {
@@ -44,7 +48,7 @@ class DashboardController extends Controller
                 ->get(),
             'apoyos' => $user->can('apoyos.view') ? $this->facturasDeApoyos($user, $inicioMes) : null,
             'autofactura' => $user->can('invoices.view') ? $this->autofactura($inicioMes, $inicioDia) : null,
-            'graficas' => $user->can('apoyos.view') ? $this->graficas($user, $periodo) : null,
+            'graficas' => $user->can('apoyos.view') ? $this->graficas($user, $periodo, $request->integer('area') ?: null) : null,
         ]);
     }
 
@@ -91,11 +95,12 @@ class DashboardController extends Controller
 
     /**
      * Facturas de apoyos (timbradas y vigentes) por área, por usuario en las áreas privadas
-     * (Cabildo) y por mes. Cada quien ve solo lo que puede ver en Apoyos.
+     * (Cabildo), por persona que apoya y por mes. Cada quien ve solo lo que puede ver en Apoyos, y
+     * todo se puede acotar a una sola área (secretaría o regiduría).
      *
      * @return array<string, mixed>
      */
-    protected function graficas(User $user, string $periodo): array
+    protected function graficas(User $user, string $periodo, ?int $areaElegida = null): array
     {
         $ahora = CarbonImmutable::now(self::ZONA);
         $desde = match ($periodo) {
@@ -105,26 +110,32 @@ class DashboardController extends Controller
             default => null,
         };
 
-        $filas = Apoyo::query()
+        $apoyos = Apoyo::query()
             ->visiblePara($user)
             ->join('invoices', 'invoices.id', '=', 'apoyos.invoice_id')
             ->where('invoices.status', 'valid')
             ->whereNotNull('invoices.issued_at')
-            ->get(['apoyos.area_id', 'apoyos.user_id', 'apoyos.invoice_id', 'invoices.total', 'invoices.issued_at'])
+            ->get(['apoyos.area_id', 'apoyos.user_id', 'apoyos.persona_apoya_id', 'apoyos.invoice_id', 'invoices.total', 'invoices.issued_at'])
             ->map(fn (Apoyo $fila) => [
                 'area_id' => $fila->area_id === null ? null : (int) $fila->area_id,
                 'user_id' => $fila->user_id === null ? null : (int) $fila->user_id,
+                'persona_id' => (int) $fila->persona_apoya_id,
                 'invoice_id' => (int) $fila->invoice_id,
                 'total' => (float) $fila->getAttribute('total'),
                 'fecha' => CarbonImmutable::parse((string) $fila->getAttribute('issued_at'), 'UTC')->setTimezone(self::ZONA),
-            ])
-            // Una factura puede venir de varios apoyos; se cuenta una vez.
-            ->unique('invoice_id')
-            ->values();
+            ]);
 
+        // Las áreas que se pueden elegir son las que tienen facturas que el usuario ve.
+        $areas = Area::whereIn('id', $apoyos->pluck('area_id')->filter()->unique())->orderBy('nombre')->get(['id', 'nombre', 'privada'])->keyBy('id');
+        $areaElegida = $areas->has($areaElegida) ? $areaElegida : null;
+
+        if ($areaElegida !== null) {
+            $apoyos = $apoyos->where('area_id', $areaElegida)->values();
+        }
+
+        // Una factura puede venir de varios apoyos; se cuenta una vez.
+        $filas = $apoyos->unique('invoice_id')->values();
         $enPeriodo = $desde === null ? $filas : $filas->filter(fn (array $fila) => $fila['fecha']->greaterThanOrEqualTo($desde))->values();
-
-        $areas = Area::whereIn('id', $filas->pluck('area_id')->filter()->unique())->get(['id', 'nombre', 'privada'])->keyBy('id');
         $usuarios = User::whereIn('id', $filas->pluck('user_id')->filter()->unique())->pluck('name', 'id');
 
         $porArea = $enPeriodo
@@ -157,6 +168,28 @@ class DashboardController extends Controller
             ->sortBy('nombre')
             ->values();
 
+        // Si una factura junta apoyos de varias personas, cuenta para cada una (una vez por persona).
+        $porPersonaYFactura = $apoyos->unique(fn (array $fila) => $fila['persona_id'].'-'.$fila['invoice_id'])->values();
+        $porPersona = ($desde === null ? $porPersonaYFactura : $porPersonaYFactura->filter(fn (array $fila) => $fila['fecha']->greaterThanOrEqualTo($desde)))
+            ->groupBy(fn (array $fila) => $fila['persona_id'])
+            ->map(fn (Collection $grupo, int $personaId) => ['id' => $personaId, ...$this->resumen($grupo)])
+            ->sortByDesc('monto')
+            ->values();
+        $personas = PersonaApoya::whereIn('id', $porPersona->pluck('id'))->get(['id', 'nombre'])->keyBy('id');
+        $porPersona = $porPersona->map(fn (array $fila) => [...$fila, 'nombre' => $personas->get($fila['id'])->nombre ?? 'Sin persona']);
+
+        // Las primeras personas tal cual y el resto sumado en "Otras N", para que la gráfica no se
+        // vuelva interminable.
+        if ($porPersona->count() > self::MAX_BARRAS) {
+            $resto = $porPersona->slice(self::MAX_BARRAS - 1);
+            $porPersona = $porPersona->take(self::MAX_BARRAS - 1)->push([
+                'id' => -1,
+                'facturas' => $resto->sum('facturas'),
+                'monto' => round($resto->sum('monto'), 2),
+                'nombre' => 'Otras '.$resto->count(),
+            ]);
+        }
+
         // Tendencia: siempre los últimos 12 meses, sin importar el periodo elegido.
         $porMes = collect(range(11, 0))->map(function (int $atras) use ($ahora, $filas) {
             $mes = $ahora->startOfMonth()->subMonths($atras);
@@ -167,9 +200,12 @@ class DashboardController extends Controller
 
         return [
             'periodo' => $periodo,
+            'area' => $areaElegida,
+            'areas' => $areas->map(fn (Area $area) => ['id' => $area->id, 'nombre' => $area->nombre])->values(),
             'totales' => $this->resumen($enPeriodo),
             'porArea' => $porArea,
             'porUsuario' => $porUsuario,
+            'porPersona' => $porPersona,
             'porMes' => $porMes,
         ];
     }

@@ -126,4 +126,74 @@ class DashboardGraficasTest extends TestCase
     {
         $this->assertNull($this->graficas(User::factory()->create()));
     }
+
+    public function test_filtra_por_area_y_agrupa_por_persona_que_apoya(): void
+    {
+        Carbon::setTestNow('2026-11-23 12:00:00');
+        $social = Area::create(['nombre' => 'Desarrollo Social', 'tipo' => 'secretaria']);
+        $obras = Area::create(['nombre' => 'Obras Públicas', 'tipo' => 'secretaria']);
+        $admin = $this->usuario('Admin');
+        $ana = $this->usuario('Apoyos', $social, 'Ana');
+        $pepe = $this->usuario('Apoyos', $obras, 'Pepe');
+        $customer = Customer::firstOrCreate(['rfc' => 'XAXX010101000'], ['legal_name' => 'PUBLICO EN GENERAL', 'tax_system' => '616', 'zip' => '01000']);
+        $regidora = PersonaApoya::create(['nombre' => 'Regidora López']);
+        $presidente = PersonaApoya::create(['nombre' => 'Presidente']);
+
+        $apoyo = function (User $user, PersonaApoya $persona, Invoice $invoice) {
+            Apoyo::create([
+                'fecha' => '2026-11-01',
+                'beneficiario_id' => Beneficiario::create(['nombre' => 'B'])->id,
+                'persona_apoya_id' => $persona->id,
+                'user_id' => $user->id,
+                'area_id' => $user->area_id,
+                'estatus' => Apoyo::ESTATUS_FACTURADO,
+                'invoice_id' => $invoice->id,
+            ]);
+        };
+        $factura = fn (float $total) => Invoice::create(['customer_id' => $customer->id, 'total' => $total, 'status' => 'valid', 'issued_at' => '2026-11-10 18:00:00']);
+
+        // Una factura con apoyos de dos personas cuenta para cada una, y una vez por persona.
+        $compartida = $factura(1000);
+        $apoyo($ana, $regidora, $compartida);
+        $apoyo($ana, $regidora, $compartida);
+        $apoyo($ana, $presidente, $compartida);
+        $apoyo($ana, $presidente, $factura(300));
+        $apoyo($pepe, $regidora, $factura(500));
+
+        $todas = $this->graficas($admin);
+        $this->assertNull($todas['area']);
+        $this->assertSame(['Desarrollo Social', 'Obras Públicas'], array_column($todas['areas'], 'nombre'));
+        $this->assertSame([
+            ['nombre' => 'Regidora López', 'facturas' => 2, 'monto' => 1500],
+            ['nombre' => 'Presidente', 'facturas' => 2, 'monto' => 1300],
+        ], array_map(fn ($f) => ['nombre' => $f['nombre'], 'facturas' => $f['facturas'], 'monto' => $f['monto']], $todas['porPersona']));
+
+        $soloObras = $this->graficas($admin, "?area={$obras->id}");
+        $this->assertSame($obras->id, $soloObras['area']);
+        $this->assertSame(['facturas' => 1, 'monto' => 500], $soloObras['totales']);
+        $this->assertSame(['Obras Públicas'], array_column($soloObras['porArea'], 'nombre'));
+        $this->assertSame(['Regidora López'], array_column($soloObras['porPersona'], 'nombre'));
+        $this->assertEquals(500, array_sum(array_column($soloObras['porMes'], 'monto')));
+
+        // Un área que el usuario no ve (o que no existe) se ignora.
+        $this->assertNull($this->graficas($pepe, "?area={$social->id}")['area']);
+        $this->assertSame(['facturas' => 1, 'monto' => 500], $this->graficas($pepe, "?area={$social->id}")['totales']);
+    }
+
+    public function test_por_persona_suma_el_resto_en_otras(): void
+    {
+        $social = Area::create(['nombre' => 'Desarrollo Social', 'tipo' => 'secretaria']);
+        $ana = $this->usuario('Apoyos', $social, 'Ana');
+
+        foreach (range(1, 15) as $i) {
+            $this->facturado($ana, $social, 100 * $i);
+        }
+
+        $personas = $this->graficas($ana)['porPersona'];
+
+        $this->assertCount(12, $personas);
+        $this->assertSame('Otras 4', $personas[11]['nombre']);
+        $this->assertSame(4, $personas[11]['facturas']);
+        $this->assertEquals(100 + 200 + 300 + 400, $personas[11]['monto']);
+    }
 }

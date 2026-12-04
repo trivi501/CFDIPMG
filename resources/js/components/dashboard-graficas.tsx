@@ -4,6 +4,7 @@ import { Building2, FileText, HandHeart, Landmark } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Chart from 'react-apexcharts';
 import { TarjetaIndicador } from '@/components/tarjeta-indicador';
+import { NativeSelect } from '@/components/ui/native-select';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 
@@ -13,9 +14,14 @@ type Fila = Resumen & { id: number; nombre: string };
 
 export type Graficas = {
     periodo: 'mes' | 'anio' | '12m' | 'todo';
+    /** Área elegida en el filtro (null = todas). */
+    area: number | null;
+    /** Áreas que se pueden elegir: las que tienen facturas que el usuario ve. */
+    areas: { id: number; nombre: string }[];
     totales: Resumen;
     porArea: Fila[];
     porUsuario: (Fila & { usuarios: Fila[] })[];
+    porPersona: Fila[];
     porMes: (Resumen & { mes: string })[];
 };
 
@@ -423,24 +429,38 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
     const [medida, setMedida] = useState<Medida>('monto');
     const colores = useColores();
 
-    const cambiarPeriodo = (periodo: Graficas['periodo']) => {
-        if (periodo === graficas.periodo) {
+    const filtrar = (cambios: {
+        periodo?: Graficas['periodo'];
+        area?: number | null;
+    }) => {
+        const periodo = cambios.periodo ?? graficas.periodo;
+        const area = 'area' in cambios ? cambios.area : graficas.area;
+
+        if (periodo === graficas.periodo && area === graficas.area) {
             return;
         }
 
         router.get(
-            dashboard.url({ query: { periodo } }),
+            dashboard.url({
+                query: { periodo, ...(area ? { area } : {}) },
+            }),
             {},
             { preserveScroll: true, preserveState: true, only: ['graficas'] },
         );
     };
 
+    const areaElegida = graficas.areas.find((a) => a.id === graficas.area);
+
     const totalMeses = graficas.porMes.reduce(
         (suma, mes) => suma + mes.monto,
         0,
     );
-    const periodoTexto =
-        PERIODOS.find((p) => p.value === graficas.periodo)?.label ?? '';
+    const periodoTexto = [
+        PERIODOS.find((p) => p.value === graficas.periodo)?.label,
+        areaElegida?.nombre,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 
     return (
         <section className="space-y-4">
@@ -454,17 +474,39 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
                             Facturas de apoyos
                         </h2>
                         <p className="text-sm text-muted-foreground">
-                            Facturas vigentes por departamento y, en las áreas
-                            privadas como Cabildo, por usuario.
+                            Facturas vigentes por departamento, por persona que
+                            apoya y, en las áreas privadas como Cabildo, por
+                            usuario.
                         </p>
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {graficas.areas.length > 1 && (
+                        <div className="w-56">
+                            <NativeSelect
+                                id="graficas_area"
+                                aria-label="Área"
+                                value={String(graficas.area ?? '')}
+                                onChange={(e) =>
+                                    filtrar({
+                                        area: Number(e.target.value) || null,
+                                    })
+                                }
+                            >
+                                <option value="">Todas las áreas</option>
+                                {graficas.areas.map((area) => (
+                                    <option key={area.id} value={area.id}>
+                                        {area.nombre}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </div>
+                    )}
                     <Segmentos
                         etiqueta="Periodo"
                         opciones={PERIODOS}
                         valor={graficas.periodo}
-                        onCambio={cambiarPeriodo}
+                        onCambio={(periodo) => filtrar({ periodo })}
                     />
                     <Segmentos
                         etiqueta="Medir por"
@@ -522,24 +564,33 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
                 </Grafica>
             </div>
 
-            {graficas.porUsuario.length > 0 && (
-                <div className="grid gap-4 lg:grid-cols-2">
-                    {graficas.porUsuario.map((area) => (
-                        <Grafica
-                            key={area.id}
-                            titulo={`${area.nombre}: por usuario`}
-                            subtitulo={periodoTexto}
-                        >
-                            <Barras
-                                clave={`usuarios-${area.id}`}
-                                filas={area.usuarios}
-                                medida={medida}
-                                colores={colores}
-                            />
-                        </Grafica>
-                    ))}
-                </div>
-            )}
+            <div className="grid gap-4 lg:grid-cols-2">
+                <Grafica
+                    titulo="Por persona que apoya"
+                    subtitulo={periodoTexto}
+                >
+                    <Barras
+                        clave="personas"
+                        filas={graficas.porPersona}
+                        medida={medida}
+                        colores={colores}
+                    />
+                </Grafica>
+                {graficas.porUsuario.map((area) => (
+                    <Grafica
+                        key={area.id}
+                        titulo={`${area.nombre}: por usuario`}
+                        subtitulo={periodoTexto}
+                    >
+                        <Barras
+                            clave={`usuarios-${area.id}`}
+                            filas={area.usuarios}
+                            medida={medida}
+                            colores={colores}
+                        />
+                    </Grafica>
+                ))}
+            </div>
         </section>
     );
 }
