@@ -1,8 +1,9 @@
 import { router } from '@inertiajs/react';
 import type { ApexOptions } from 'apexcharts';
-import { Building2, FileText, Landmark } from 'lucide-react';
+import { Building2, FileText, HandHeart, Landmark } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Chart from 'react-apexcharts';
+import { TarjetaIndicador } from '@/components/tarjeta-indicador';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 
@@ -202,33 +203,6 @@ function Grafica({
                 )}
             </div>
             {children}
-        </Tarjeta>
-    );
-}
-
-function Indicador({
-    icono: Icono,
-    titulo,
-    valor,
-    nota,
-}: {
-    icono: typeof FileText;
-    titulo: string;
-    valor: string;
-    nota?: string;
-}) {
-    return (
-        <Tarjeta className="p-4">
-            <p className="text-xs font-medium text-muted-foreground">
-                {titulo}
-            </p>
-            <p className="mt-1 flex items-center gap-2 text-2xl font-semibold tabular-nums">
-                <Icono className="h-5 w-5 text-muted-foreground" />
-                {valor}
-            </p>
-            {nota && (
-                <p className="mt-2 text-xs text-muted-foreground">{nota}</p>
-            )}
         </Tarjeta>
     );
 }
@@ -461,14 +435,19 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
     return (
         <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                    <h2 className="text-xl font-semibold tracking-tight">
-                        Facturas de apoyos
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        Facturas vigentes por departamento y, en las áreas
-                        privadas como Cabildo, por usuario.
-                    </p>
+                <div className="flex items-center gap-3">
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                        <HandHeart className="size-5" />
+                    </span>
+                    <div>
+                        <h2 className="text-lg font-semibold tracking-tight">
+                            Facturas de apoyos
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Facturas vigentes por departamento y, en las áreas
+                            privadas como Cabildo, por usuario.
+                        </p>
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Segmentos
@@ -487,20 +466,23 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
-                <Indicador
+                <TarjetaIndicador
                     icono={FileText}
+                    tono="violeta"
                     titulo="Facturas en el periodo"
                     valor={graficas.totales.facturas.toLocaleString('es-MX')}
                     nota={periodoTexto}
                 />
-                <Indicador
+                <TarjetaIndicador
                     icono={Landmark}
+                    tono="verde"
                     titulo="Monto facturado"
                     valor={dinero(graficas.totales.monto)}
                     nota={periodoTexto}
                 />
-                <Indicador
+                <TarjetaIndicador
                     icono={Building2}
+                    tono="azul"
                     titulo="Departamentos con facturas"
                     valor={graficas.porArea.length.toLocaleString('es-MX')}
                     nota={periodoTexto}

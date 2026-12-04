@@ -24,7 +24,7 @@ class InvoiceService
      * es el nombre con el que se emite esa factura en particular, p. ej. el beneficiario de un apoyo.
      *
      * @param  list<array{description: string, sat_product_key: string, sat_unit_key: string, quantity: float, unit_price: float}>  $items
-     * @param  array{payment_form: string, payment_method: string, use: string, type?: 'I'|'E', iva?: bool, isr_rate?: float|null, receptor_nombre?: string|null}  $cfdi
+     * @param  array{payment_form: string, payment_method: string, use: string, type?: 'I'|'E', iva?: bool, isr_rate?: float|null, receptor_nombre?: string|null, origen?: string|null}  $cfdi
      */
     public function generate(?PaymentReceipt $receipt, Customer $customer, array $items, array $cfdi): Invoice
     {
@@ -39,6 +39,8 @@ class InvoiceService
         $impuestos = $this->impuestos($conIva, $cfdi['isr_rate'] ?? null);
 
         $nombreReceptor = $this->nombreReceptor($customer, $cfdi['receptor_nombre'] ?? null);
+
+        $origen = $cfdi['origen'] ?? null;
 
         try {
             $response = $this->facturapi->createInvoice([
@@ -61,11 +63,12 @@ class InvoiceService
                 'currency' => $receipt === null ? 'MXN' : $receipt->currency,
             ])->json();
 
-            return DB::transaction(function () use ($receipt, $customer, $nombreReceptor, $response, $total) {
+            return DB::transaction(function () use ($receipt, $customer, $nombreReceptor, $response, $total, $origen) {
                 $invoice = Invoice::create([
                     'payment_receipt_id' => $receipt?->id,
                     'customer_id' => $customer->id,
                     'receptor_nombre' => $nombreReceptor,
+                    'origen' => $origen,
                     'facturapi_invoice_id' => $response['id'] ?? null,
                     'uuid' => $response['uuid'] ?? null,
                     'series' => $response['series'] ?? null,
@@ -84,6 +87,7 @@ class InvoiceService
                 'payment_receipt_id' => $receipt?->id,
                 'customer_id' => $customer->id,
                 'receptor_nombre' => $nombreReceptor,
+                'origen' => $origen,
                 'status' => 'failed',
                 'total' => $total,
                 'error_message' => $exception->response->json('message') ?? $exception->getMessage(),

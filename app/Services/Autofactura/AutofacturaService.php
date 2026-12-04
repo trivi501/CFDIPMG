@@ -212,6 +212,7 @@ class AutofacturaService
             'payment_method' => 'PUE',
             'use' => $fiscales['uso'],
             'iva' => false,
+            'origen' => Invoice::ORIGEN_AUTOFACTURA,
         ]);
 
         if ($invoice->status !== 'valid') {

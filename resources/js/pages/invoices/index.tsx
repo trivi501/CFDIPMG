@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronDown, FileDown, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, FileDown, Globe, Plus, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EstatusBadge, etiquetaEstatus } from '@/components/estatus-badge';
 import Heading from '@/components/heading';
@@ -41,12 +41,13 @@ type Invoice = {
     issued_at: string | null;
     is_global: boolean;
     receptor_nombre: string | null;
+    origen: string | null;
     customer: { legal_name: string; rfc: string } | null;
 };
 
 type PageProps = {
     invoices: Paginator<Invoice>;
-    filters: { status?: string; search?: string };
+    filters: { status?: string; search?: string; origen?: string };
     maxPorFormato: Record<FormatoZip, number>;
 };
 
@@ -135,6 +136,7 @@ export default function InvoicesIndex({
                     invoices.index().url,
                     {
                         ...(filters.status ? { status: filters.status } : {}),
+                        ...(filters.origen ? { origen: filters.origen } : {}),
                         ...(busqueda.trim() ? { search: busqueda.trim() } : {}),
                     },
                     {
@@ -203,6 +205,9 @@ export default function InvoicesIndex({
                                             invoices.index().url,
                                             {
                                                 ...(status ? { status } : {}),
+                                                ...(filters.origen
+                                                    ? { origen: filters.origen }
+                                                    : {}),
                                                 ...(filters.search
                                                     ? { search: filters.search }
                                                     : {}),
@@ -221,6 +226,35 @@ export default function InvoicesIndex({
                             ),
                         )}
                     </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={filters.origen === 'autofactura'}
+                        className={
+                            filters.origen === 'autofactura'
+                                ? 'border-teal-500 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-200'
+                                : undefined
+                        }
+                        onClick={() =>
+                            router.get(
+                                invoices.index().url,
+                                {
+                                    ...(filters.status
+                                        ? { status: filters.status }
+                                        : {}),
+                                    ...(filters.search
+                                        ? { search: filters.search }
+                                        : {}),
+                                    ...(filters.origen === 'autofactura'
+                                        ? {}
+                                        : { origen: 'autofactura' }),
+                                },
+                                { preserveState: true },
+                            )
+                        }
+                    >
+                        <Globe /> Solo autofactura
+                    </Button>
                 </div>
 
                 {puedeDescargar && seleccion.size > 0 && (
@@ -394,6 +428,14 @@ export default function InvoicesIndex({
                                                 className="ml-2"
                                             >
                                                 Global
+                                            </Badge>
+                                        )}
+                                        {invoice.origen === 'autofactura' && (
+                                            <Badge
+                                                variant="outline"
+                                                className="mt-1 border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-300"
+                                            >
+                                                Autofactura
                                             </Badge>
                                         )}
                                     </TableCell>

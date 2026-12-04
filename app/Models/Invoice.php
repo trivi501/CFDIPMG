@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Invoice extends Model
 {
+    /** Timbrada por el contribuyente desde el portal público de autofacturación. */
+    public const ORIGEN_AUTOFACTURA = 'autofactura';
+
     protected $fillable = [
         'payment_receipt_id',
         'customer_id',
@@ -26,6 +29,7 @@ class Invoice extends Model
         'is_global',
         'period_month',
         'period_year',
+        'origen',
     ];
 
     protected function casts(): array

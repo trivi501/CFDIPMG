@@ -32,6 +32,7 @@ class InvoiceController extends Controller
     {
         $invoices = Invoice::with('customer:id,legal_name,rfc')
             ->when($request->string('status')->toString(), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('origen') === Invoice::ORIGEN_AUTOFACTURA, fn ($query) => $query->where('origen', Invoice::ORIGEN_AUTOFACTURA))
             ->when($request->string('search')->trim()->toString(), function ($query, $search) {
                 $query->where(function ($query) use ($search) {
                     $query->where('uuid', 'like', "%{$search}%")
@@ -49,7 +50,7 @@ class InvoiceController extends Controller
 
         return Inertia::render('invoices/index', [
             'invoices' => $invoices,
-            'filters' => $request->only('status', 'search'),
+            'filters' => $request->only('status', 'search', 'origen'),
             'maxPorFormato' => self::MAX_POR_FORMATO,
         ]);
     }

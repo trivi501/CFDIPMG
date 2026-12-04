@@ -25,25 +25,68 @@ class DashboardController extends Controller
         $user = $request->user();
         $periodo = in_array($request->query('periodo'), self::PERIODOS, true) ? (string) $request->query('periodo') : 'anio';
 
+        // Los meses y los días se cuentan en hora local; en la base las fechas están en UTC.
+        $ahora = CarbonImmutable::now(self::ZONA);
+        $inicioMes = $ahora->startOfMonth()->utc();
+        $inicioDia = $ahora->startOfDay()->utc();
+        $vigentesDelMes = fn () => Invoice::where('status', 'valid')->where('issued_at', '>=', $inicioMes);
+
         return Inertia::render('dashboard', [
             'stats' => [
                 'pendingReceipts' => PaymentReceipt::where('status', 'pending')->count(),
-                'invoicedThisMonth' => Invoice::where('status', 'valid')
-                    ->whereMonth('issued_at', now()->month)
-                    ->whereYear('issued_at', now()->year)
-                    ->count(),
+                'invoicedThisMonth' => $vigentesDelMes()->count(),
                 'failedReceipts' => PaymentReceipt::where('status', 'failed')->count(),
-                'totalAmountThisMonth' => Invoice::where('status', 'valid')
-                    ->whereMonth('issued_at', now()->month)
-                    ->whereYear('issued_at', now()->year)
-                    ->sum('total'),
+                'totalAmountThisMonth' => $vigentesDelMes()->sum('total'),
             ],
             'recentInvoices' => Invoice::with('customer')
                 ->latest('issued_at')
                 ->take(5)
                 ->get(),
+            'apoyos' => $user->can('apoyos.view') ? $this->facturasDeApoyos($user, $inicioMes) : null,
+            'autofactura' => $user->can('invoices.view') ? $this->autofactura($inicioMes, $inicioDia) : null,
             'graficas' => $user->can('apoyos.view') ? $this->graficas($user, $periodo) : null,
         ]);
+    }
+
+    /**
+     * Contador de facturas vigentes emitidas a partir de apoyos que el usuario puede ver. Una
+     * factura que ampara varios apoyos cuenta una vez.
+     *
+     * @return array{emitidas: int, esteMes: int, monto: float}
+     */
+    protected function facturasDeApoyos(User $user, CarbonImmutable $inicioMes): array
+    {
+        $vigentes = fn () => Invoice::where('status', 'valid')
+            ->whereIn('id', Apoyo::query()->visiblePara($user)->whereNotNull('invoice_id')->select('invoice_id'));
+
+        return [
+            'emitidas' => $vigentes()->count(),
+            'esteMes' => $vigentes()->where('issued_at', '>=', $inicioMes)->count(),
+            'monto' => round((float) $vigentes()->sum('total'), 2),
+        ];
+    }
+
+    /**
+     * Facturas que los contribuyentes timbran solos desde el portal público de autofacturación.
+     *
+     * @return array<string, mixed>
+     */
+    protected function autofactura(CarbonImmutable $inicioMes, CarbonImmutable $inicioDia): array
+    {
+        $vigentes = fn () => Invoice::where('origen', Invoice::ORIGEN_AUTOFACTURA)->where('status', 'valid');
+
+        return [
+            'hoy' => $vigentes()->where('issued_at', '>=', $inicioDia)->count(),
+            'esteMes' => $vigentes()->where('issued_at', '>=', $inicioMes)->count(),
+            'montoMes' => round((float) $vigentes()->where('issued_at', '>=', $inicioMes)->sum('total'), 2),
+            'total' => $vigentes()->count(),
+            'recientes' => Invoice::with('customer:id,legal_name,rfc')
+                ->where('origen', Invoice::ORIGEN_AUTOFACTURA)
+                ->latest('issued_at')
+                ->latest('id')
+                ->take(6)
+                ->get(['id', 'customer_id', 'receptor_nombre', 'series', 'folio', 'status', 'total', 'issued_at']),
+        ];
     }
 
     /**

@@ -157,6 +157,7 @@ class AutofacturaApiTest extends TestCase
 
         $recibo = PaymentReceipt::where('external_id', 'PAG-000100')->firstOrFail();
         $this->assertSame('invoiced', $recibo->status);
+        $this->assertSame(Invoice::ORIGEN_AUTOFACTURA, Invoice::where('uuid', 'UUID-1')->value('origen'));
         $this->assertDatabaseHas('customers', ['rfc' => 'PEPJ800101AAA', 'legal_name' => 'JUAN PÉREZ PÉREZ', 'tax_system' => '605']);
 
         Http::assertSent(fn (Request $request) => $request->url() === 'https://www.facturapi.io/v2/invoices'

@@ -1,15 +1,36 @@
 import { Head, Link } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowRight,
+    Clock,
+    FileCheck2,
+    Globe,
+    HandHeart,
+    Landmark,
+    Receipt,
+} from 'lucide-react';
 import type { Graficas } from '@/components/dashboard-graficas';
 import { DashboardGraficas } from '@/components/dashboard-graficas';
 import { EstatusBadge } from '@/components/estatus-badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    TarjetaIndicador,
+    TONOS_INDICADOR,
+} from '@/components/tarjeta-indicador';
+import type { TonoIndicador } from '@/components/tarjeta-indicador';
+import { usePermissions } from '@/hooks/use-permissions';
+import { fechaMxDeMomento } from '@/lib/fechas';
 import { nombreReceptor } from '@/lib/receptor';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import apoyosRutas from '@/routes/apoyos';
 import invoices from '@/routes/invoices';
+import receipts from '@/routes/receipts';
 
 type Invoice = {
     id: number;
-    uuid: string | null;
+    uuid?: string | null;
+    series?: string | null;
     folio: string | null;
     status: string;
     total: string;
@@ -26,110 +47,356 @@ type PageProps = {
         totalAmountThisMonth: string;
     };
     recentInvoices: Invoice[];
+    apoyos: { emitidas: number; esteMes: number; monto: number } | null;
+    autofactura: {
+        hoy: number;
+        esteMes: number;
+        montoMes: number;
+        total: number;
+        recientes: Invoice[];
+    } | null;
     graficas: Graficas | null;
 };
 
-const currency = new Intl.NumberFormat('es-MX', {
+const moneda = new Intl.NumberFormat('es-MX', {
     style: 'currency',
     currency: 'MXN',
 });
 
+const numero = (n: number) => n.toLocaleString('es-MX');
+
+const nombreDelMes = new Intl.DateTimeFormat('es-MX', {
+    month: 'long',
+    year: 'numeric',
+}).format(new Date());
+
+function EncabezadoSeccion({
+    icono: Icono,
+    tono,
+    titulo,
+    descripcion,
+}: {
+    icono: LucideIcon;
+    tono: TonoIndicador;
+    titulo: string;
+    descripcion?: string;
+}) {
+    return (
+        <div className="flex items-center gap-3">
+            <span
+                className={cn(
+                    'flex size-9 items-center justify-center rounded-lg',
+                    TONOS_INDICADOR[tono].icono,
+                )}
+            >
+                <Icono className="size-5" />
+            </span>
+            <div>
+                <h2 className="text-lg font-semibold tracking-tight">
+                    {titulo}
+                </h2>
+                {descripcion && (
+                    <p className="text-sm text-muted-foreground">
+                        {descripcion}
+                    </p>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Lista corta de facturas: receptor, folio y fecha, total y estatus. */
+function ListaFacturas({
+    facturas,
+    vacio,
+}: {
+    facturas: Invoice[];
+    vacio: string;
+}) {
+    if (facturas.length === 0) {
+        return (
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                {vacio}
+            </p>
+        );
+    }
+
+    return (
+        <ul className="divide-y">
+            {facturas.map((factura) => (
+                <li
+                    key={factura.id}
+                    className="flex items-center justify-between gap-3 py-3 text-sm"
+                >
+                    <div className="min-w-0">
+                        <Link
+                            href={invoices.show(factura)}
+                            className="block truncate font-medium hover:underline"
+                        >
+                            {nombreReceptor(factura) ?? 'Cliente'}
+                        </Link>
+                        <p className="text-xs text-muted-foreground">
+                            Folio {factura.series ?? ''}
+                            {factura.folio ?? '—'}
+                            {factura.issued_at &&
+                                ` · ${fechaMxDeMomento(factura.issued_at)}`}
+                        </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                        <p className="font-medium tabular-nums">
+                            {moneda.format(Number(factura.total))}
+                        </p>
+                        <EstatusBadge
+                            tipo="factura"
+                            estatus={factura.status}
+                            className="mt-1"
+                        />
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function Panel({
+    icono,
+    tono,
+    titulo,
+    descripcion,
+    pie,
+    className,
+    children,
+}: {
+    icono: LucideIcon;
+    tono: TonoIndicador;
+    titulo: string;
+    descripcion?: string;
+    pie?: React.ReactNode;
+    className?: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <section
+            className={cn(
+                'relative flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs',
+                className,
+            )}
+        >
+            <span
+                aria-hidden
+                className={cn(
+                    'absolute inset-x-0 top-0 h-1',
+                    TONOS_INDICADOR[tono].acento,
+                )}
+            />
+            <div className="p-4 pt-5">
+                <EncabezadoSeccion
+                    icono={icono}
+                    tono={tono}
+                    titulo={titulo}
+                    descripcion={descripcion}
+                />
+            </div>
+            <div className="@container flex-1 px-4 pb-4">{children}</div>
+            {pie && <div className="border-t px-4 py-3">{pie}</div>}
+        </section>
+    );
+}
+
+function PanelAutofactura({
+    datos,
+}: {
+    datos: NonNullable<PageProps['autofactura']>;
+}) {
+    const colores = TONOS_INDICADOR.turquesa;
+    const cifras = [
+        { titulo: 'Hoy', valor: numero(datos.hoy) },
+        { titulo: 'Este mes', valor: numero(datos.esteMes) },
+        { titulo: 'Monto del mes', valor: moneda.format(datos.montoMes) },
+        { titulo: 'Total emitidas', valor: numero(datos.total) },
+    ];
+
+    return (
+        <Panel
+            icono={Globe}
+            tono="turquesa"
+            titulo="Portal de autofactura"
+            descripcion="Facturas que los contribuyentes timbran solos desde el portal."
+            pie={
+                <Link
+                    href={invoices.index({
+                        query: { origen: 'autofactura' },
+                    })}
+                    className={cn(
+                        'inline-flex items-center gap-1 text-sm font-medium hover:underline',
+                        colores.texto,
+                    )}
+                >
+                    Ver todas las facturas del portal
+                    <ArrowRight className="size-4" />
+                </Link>
+            }
+        >
+            <div className="mb-3 grid grid-cols-2 gap-2 @xl:grid-cols-4">
+                {cifras.map((cifra) => (
+                    <div
+                        key={cifra.titulo}
+                        className={cn('rounded-lg p-3', colores.suave)}
+                    >
+                        <p className="text-xs text-muted-foreground">
+                            {cifra.titulo}
+                        </p>
+                        <p
+                            className={cn(
+                                'mt-0.5 text-lg font-semibold break-words tabular-nums',
+                                colores.texto,
+                            )}
+                        >
+                            {cifra.valor}
+                        </p>
+                    </div>
+                ))}
+            </div>
+            <ListaFacturas
+                facturas={datos.recientes}
+                vacio="Todavía no se ha emitido ninguna factura desde el portal."
+            />
+        </Panel>
+    );
+}
+
 export default function Dashboard({
     stats,
     recentInvoices,
+    apoyos,
+    autofactura,
     graficas,
 }: PageProps) {
+    const { can } = usePermissions();
+    const puedeVerFacturas = can('invoices.view');
+    const puedeVerRecibos = can('receipts.view');
+
     return (
         <>
             <Head title="Dashboard" />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {[
-                        {
-                            titulo: 'Recibos pendientes',
-                            valor: stats.pendingReceipts.toLocaleString(
-                                'es-MX',
-                            ),
-                        },
-                        {
-                            titulo: 'Facturadas este mes',
-                            valor: stats.invoicedThisMonth.toLocaleString(
-                                'es-MX',
-                            ),
-                        },
-                        {
-                            titulo: 'Recibos fallidos',
-                            valor: stats.failedReceipts.toLocaleString('es-MX'),
-                        },
-                        {
-                            titulo: 'Monto facturado (mes)',
-                            valor: currency.format(
+            <div className="flex h-full flex-1 flex-col gap-6 overflow-x-auto rounded-xl p-4">
+                <section className="space-y-3">
+                    <EncabezadoSeccion
+                        icono={Receipt}
+                        tono="azul"
+                        titulo="Resumen"
+                        descripcion={`Facturación de ${nombreDelMes} y pendientes.`}
+                    />
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <TarjetaIndicador
+                            titulo="Facturadas este mes"
+                            valor={numero(stats.invoicedThisMonth)}
+                            nota="Facturas vigentes"
+                            icono={FileCheck2}
+                            tono="azul"
+                            href={
+                                puedeVerFacturas
+                                    ? invoices.index({
+                                          query: { status: 'valid' },
+                                      })
+                                    : undefined
+                            }
+                        />
+                        <TarjetaIndicador
+                            titulo="Monto facturado este mes"
+                            valor={moneda.format(
                                 Number(stats.totalAmountThisMonth),
-                            ),
-                        },
-                    ].map((tarjeta) => (
-                        <div
-                            key={tarjeta.titulo}
-                            className="rounded-xl border bg-card p-4 text-card-foreground shadow-xs"
-                        >
-                            <p className="text-xs font-medium text-muted-foreground">
-                                {tarjeta.titulo}
-                            </p>
-                            <p className="mt-1 text-2xl font-semibold tabular-nums">
-                                {tarjeta.valor}
-                            </p>
-                        </div>
-                    ))}
+                            )}
+                            nota="Suma de las facturas vigentes"
+                            icono={Landmark}
+                            tono="verde"
+                        />
+                        {apoyos && (
+                            <TarjetaIndicador
+                                titulo="Facturas de apoyos emitidas"
+                                valor={numero(apoyos.emitidas)}
+                                nota={`${numero(apoyos.esteMes)} este mes · ${moneda.format(apoyos.monto)} en total`}
+                                icono={HandHeart}
+                                tono="violeta"
+                                href={apoyosRutas.index({
+                                    query: { estatus: 'facturado' },
+                                })}
+                            />
+                        )}
+                        {autofactura && (
+                            <TarjetaIndicador
+                                titulo="Autofacturas este mes"
+                                valor={numero(autofactura.esteMes)}
+                                nota={`${numero(autofactura.hoy)} hoy · ${numero(autofactura.total)} en total`}
+                                icono={Globe}
+                                tono="turquesa"
+                                href={invoices.index({
+                                    query: { origen: 'autofactura' },
+                                })}
+                            />
+                        )}
+                        <TarjetaIndicador
+                            titulo="Recibos pendientes"
+                            valor={numero(stats.pendingReceipts)}
+                            nota="Por facturar"
+                            icono={Clock}
+                            tono="ambar"
+                            href={
+                                puedeVerRecibos
+                                    ? receipts.index({
+                                          query: { status: 'pending' },
+                                      })
+                                    : undefined
+                            }
+                        />
+                        <TarjetaIndicador
+                            titulo="Recibos fallidos"
+                            valor={numero(stats.failedReceipts)}
+                            nota="El SAT o Facturapi los rechazó"
+                            icono={AlertTriangle}
+                            tono="rojo"
+                            href={
+                                puedeVerRecibos
+                                    ? receipts.index({
+                                          query: { status: 'failed' },
+                                      })
+                                    : undefined
+                            }
+                        />
+                    </div>
+                </section>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                    {autofactura && <PanelAutofactura datos={autofactura} />}
+                    <Panel
+                        icono={FileCheck2}
+                        tono="azul"
+                        titulo="Facturas recientes"
+                        descripcion="Las últimas generadas en el sistema."
+                        className={autofactura ? undefined : 'lg:col-span-2'}
+                        pie={
+                            puedeVerFacturas ? (
+                                <Link
+                                    href={invoices.index()}
+                                    className={cn(
+                                        'inline-flex items-center gap-1 text-sm font-medium hover:underline',
+                                        TONOS_INDICADOR.azul.texto,
+                                    )}
+                                >
+                                    Ver todas las facturas
+                                    <ArrowRight className="size-4" />
+                                </Link>
+                            ) : undefined
+                        }
+                    >
+                        <ListaFacturas
+                            facturas={recentInvoices}
+                            vacio="Aún no se han generado facturas."
+                        />
+                    </Panel>
                 </div>
 
                 {graficas && <DashboardGraficas graficas={graficas} />}
-
-                <Card className="flex-1">
-                    <CardHeader>
-                        <CardTitle>Facturas recientes</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {recentInvoices.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                                Aún no se han generado facturas.
-                            </p>
-                        ) : (
-                            <ul className="divide-y">
-                                {recentInvoices.map((invoice) => (
-                                    <li
-                                        key={invoice.id}
-                                        className="flex items-center justify-between py-3 text-sm"
-                                    >
-                                        <div>
-                                            <Link
-                                                href={invoices.show(invoice)}
-                                                className="font-medium hover:underline"
-                                            >
-                                                {nombreReceptor(invoice) ??
-                                                    'Cliente'}
-                                            </Link>
-                                            <p className="text-muted-foreground">
-                                                Folio {invoice.folio ?? '—'}
-                                            </p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="font-medium">
-                                                {currency.format(
-                                                    Number(invoice.total),
-                                                )}
-                                            </p>
-                                            <EstatusBadge
-                                                tipo="factura"
-                                                estatus={invoice.status}
-                                                className="mt-1"
-                                            />
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </CardContent>
-                </Card>
             </div>
         </>
     );
