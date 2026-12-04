@@ -38,6 +38,11 @@ function leer(clave: string): number {
     }
 }
 
+/** Para el login: true si esta sesión se acaba de cerrar por inactividad (en los últimos 2 minutos). */
+export function cerradaPorInactividad(): boolean {
+    return Date.now() - leer(CLAVE_CIERRE) < 2 * 60 * 1000;
+}
+
 function escribir(clave: string, valor: number): void {
     try {
         localStorage.setItem(clave, String(valor));
