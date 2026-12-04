@@ -1,26 +1,52 @@
-import { Head, Link } from '@inertiajs/react';
-import { login } from '@/routes';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ArrowRight, LogIn } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { botonAcceso } from '@/layouts/auth/auth-simple-layout';
+import { dashboard, login } from '@/routes';
 
+/** Portada: el mismo panel guinda que el login, con el botón para entrar (o volver al panel). */
 export default function Welcome() {
+    const { auth } = usePage<{ auth: { user: { name: string } | null } }>()
+        .props;
+
     return (
         <>
-            <Head />
-            <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6">
-                <div className="flex h-[80vh] items-center justify-center rounded-md bg-white p-4">
-                    <img
-                        src="/img/logo-ayuntamiento-guadalupe.png"
-                        alt="Ayuntamiento de Guadalupe"
-                        className="h-full w-auto"
-                    />
-                </div>
+            <Head title="Bienvenido" />
 
-                <Link
-                    href={login()}
-                    className="inline-block rounded-md bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
-                    Iniciar sesión
-                </Link>
-            </div>
+            {auth.user ? (
+                <div className="grid gap-4">
+                    <p className="text-muted-foreground">
+                        Ya iniciaste sesión como{' '}
+                        <span className="font-medium text-foreground">
+                            {auth.user.name}
+                        </span>
+                        .
+                    </p>
+                    <Button asChild size="lg" className={botonAcceso}>
+                        <Link href={dashboard()}>
+                            Ir al dashboard <ArrowRight />
+                        </Link>
+                    </Button>
+                </div>
+            ) : (
+                <div className="grid gap-4">
+                    <Button asChild size="lg" className={botonAcceso}>
+                        <Link href={login()}>
+                            <LogIn /> Iniciar sesión
+                        </Link>
+                    </Button>
+                    <p className="text-sm text-muted-foreground">
+                        ¿No tienes acceso? Pídeselo al administrador del
+                        sistema.
+                    </p>
+                </div>
+            )}
         </>
     );
 }
+
+Welcome.layout = {
+    title: 'Bienvenido',
+    description:
+        'Sistema de facturación electrónica del Ayuntamiento de Guadalupe.',
+};
