@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     AlertTriangle,
@@ -8,7 +8,6 @@ import {
     Globe,
     HandHeart,
     Landmark,
-    Receipt,
 } from 'lucide-react';
 import type { Graficas } from '@/components/dashboard-graficas';
 import { DashboardGraficas } from '@/components/dashboard-graficas';
@@ -208,7 +207,7 @@ function PanelAutofactura({
 }: {
     datos: NonNullable<PageProps['autofactura']>;
 }) {
-    const colores = TONOS_INDICADOR.turquesa;
+    const colores = TONOS_INDICADOR.cobre;
     const cifras = [
         { titulo: 'Hoy', valor: numero(datos.hoy) },
         { titulo: 'Este mes', valor: numero(datos.esteMes) },
@@ -219,7 +218,7 @@ function PanelAutofactura({
     return (
         <Panel
             icono={Globe}
-            tono="turquesa"
+            tono="cobre"
             titulo="Portal de autofactura"
             descripcion="Facturas que los contribuyentes timbran solos desde el portal."
             pie={
@@ -265,6 +264,55 @@ function PanelAutofactura({
     );
 }
 
+/** Saludo según la hora del navegador. */
+function saludo(): string {
+    const hora = new Date().getHours();
+
+    if (hora < 12) {
+        return 'Buenos días';
+    }
+
+    return hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+}
+
+const fechaDeHoy = new Intl.DateTimeFormat('es-MX', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+}).format(new Date());
+
+/** Franja guinda de arriba, con el emblema del Ayuntamiento como en el login. */
+function Bienvenida() {
+    const nombre = usePage().props.auth.user?.name?.split(' ')[0];
+
+    return (
+        <section className="relative isolate overflow-hidden rounded-xl bg-marca px-6 py-6 text-sobre-marca shadow-sm sm:px-8 sm:py-7">
+            <img
+                src="/img/emblema-grande.png"
+                alt=""
+                aria-hidden
+                className="pointer-events-none absolute -top-10 right-4 -z-10 h-[170%] w-auto opacity-15 sm:right-10"
+            />
+            <span
+                aria-hidden
+                className="absolute inset-x-0 bottom-0 h-1 bg-realce"
+            />
+            <p className="text-sm text-sobre-marca/75 first-letter:uppercase">
+                {fechaDeHoy}
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+                {saludo()}
+                {nombre ? `, ${nombre}` : ''}
+            </h1>
+            <p className="mt-1 max-w-xl text-sobre-marca/85">
+                Así va la facturación de {nombreDelMes} en el Ayuntamiento de
+                Guadalupe.
+            </p>
+        </section>
+    );
+}
+
 export default function Dashboard({
     stats,
     recentInvoices,
@@ -280,20 +328,16 @@ export default function Dashboard({
         <>
             <Head title="Dashboard" />
             <div className="flex h-full flex-1 flex-col gap-6 overflow-x-auto rounded-xl p-4">
+                <Bienvenida />
+
                 <section className="space-y-3">
-                    <EncabezadoSeccion
-                        icono={Receipt}
-                        tono="azul"
-                        titulo="Resumen"
-                        descripcion={`Facturación de ${nombreDelMes} y pendientes.`}
-                    />
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         <TarjetaIndicador
                             titulo="Facturadas este mes"
                             valor={numero(stats.invoicedThisMonth)}
                             nota="Facturas vigentes"
                             icono={FileCheck2}
-                            tono="azul"
+                            tono="guinda"
                             href={
                                 puedeVerFacturas
                                     ? invoices.index({
@@ -317,7 +361,7 @@ export default function Dashboard({
                                 valor={numero(apoyos.emitidas)}
                                 nota={`${numero(apoyos.esteMes)} este mes · ${moneda.format(apoyos.monto)} en total`}
                                 icono={HandHeart}
-                                tono="violeta"
+                                tono="guinda"
                                 href={apoyosRutas.index({
                                     query: { estatus: 'facturado' },
                                 })}
@@ -329,7 +373,7 @@ export default function Dashboard({
                                 valor={numero(autofactura.esteMes)}
                                 nota={`${numero(autofactura.hoy)} hoy · ${numero(autofactura.total)} en total`}
                                 icono={Globe}
-                                tono="turquesa"
+                                tono="cobre"
                                 href={invoices.index({
                                     query: { origen: 'autofactura' },
                                 })}
@@ -370,7 +414,7 @@ export default function Dashboard({
                     {autofactura && <PanelAutofactura datos={autofactura} />}
                     <Panel
                         icono={FileCheck2}
-                        tono="azul"
+                        tono="guinda"
                         titulo="Facturas recientes"
                         descripcion="Las últimas generadas en el sistema."
                         className={autofactura ? undefined : 'lg:col-span-2'}
@@ -380,7 +424,7 @@ export default function Dashboard({
                                     href={invoices.index()}
                                     className={cn(
                                         'inline-flex items-center gap-1 text-sm font-medium hover:underline',
-                                        TONOS_INDICADOR.azul.texto,
+                                        TONOS_INDICADOR.guinda.texto,
                                     )}
                                 >
                                     Ver todas las facturas

@@ -232,7 +232,7 @@ export default function InvoicesIndex({
                         aria-pressed={filters.origen === 'autofactura'}
                         className={
                             filters.origen === 'autofactura'
-                                ? 'border-teal-500 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-200'
+                                ? 'border-realce bg-realce/10 text-realce-texto hover:bg-realce/20'
                                 : undefined
                         }
                         onClick={() =>
@@ -433,7 +433,7 @@ export default function InvoicesIndex({
                                         {invoice.origen === 'autofactura' && (
                                             <Badge
                                                 variant="outline"
-                                                className="mt-1 border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-300"
+                                                className="mt-1 border-realce/40 bg-realce/10 text-realce-texto"
                                             >
                                                 Autofactura
                                             </Badge>

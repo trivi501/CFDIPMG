@@ -53,6 +53,14 @@
     --color-grafica: var(--grafica);
     --color-grafica-suave: var(--grafica-suave);
 
+    /* Color de marca de cada tema (guinda en el del Ayuntamiento), ver [data-tema] abajo. */
+    --color-marca: var(--marca);
+    --color-marca-oscuro: var(--marca-oscuro);
+    --color-sobre-marca: var(--sobre-marca);
+    --color-marca-texto: var(--marca-texto);
+    --color-realce: var(--realce);
+    --color-realce-texto: var(--realce-texto);
+
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
@@ -65,10 +73,108 @@
 
 :root {
     --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --foreground: oklch(0.17 0.01 10);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.17 0.01 10);
     --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.17 0.01 10);
+    --primary: #7a3446;
+    --primary-foreground: #ffffff;
+    --secondary: #f6efeb;
+    --secondary-foreground: #4a1f2a;
+    --muted: #f7f3f0;
+    --muted-foreground: #6e625e;
+    --accent: #f6ece9;
+    --accent-foreground: #5a2533;
+    --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: oklch(0.577 0.245 27.325);
+    --border: #ebe3df;
+    --input: #e3d9d4;
+    --ring: #c4956f;
+    --chart-1: #7a3446;
+    --chart-2: #c4956f;
+    --chart-3: #a8566a;
+    --chart-4: #8a5a36;
+    --chart-5: #dcbfa6;
+    --grafica: #7a3446;
+    --grafica-suave: #7a34461f;
+    --grafica-rejilla: #efe7e3;
+    --grafica-texto: #6e625e;
+    --grafica-fuerte: #2a1015;
+    --marca: #7a3446;
+    --marca-oscuro: #652a3a;
+    --sobre-marca: #f7ece6;
+    --marca-texto: #7a3446;
+    --realce: #c4956f;
+    --realce-texto: #8a5a36;
+    --radius: 0.625rem;
+    /* Menú lateral en guinda (con la variante inset también enmarca el contenido). */
+    --sidebar: #7a3446;
+    --sidebar-foreground: #f7ece6;
+    --sidebar-primary: #c4956f;
+    --sidebar-primary-foreground: #3b1620;
+    --sidebar-accent: #5e2433;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #8f4a5b;
+    --sidebar-ring: #c4956f;
+}
+
+.dark {
+    --background: #161213;
+    --foreground: #f3ece9;
+    --card: #1d1719;
+    --card-foreground: #f3ece9;
+    --popover: #1d1719;
+    --popover-foreground: #f3ece9;
+    --primary: #c4956f;
+    --primary-foreground: #2a1015;
+    --secondary: #2e2326;
+    --secondary-foreground: #f3ece9;
+    --muted: #2a2123;
+    --muted-foreground: #b3a39e;
+    --accent: #36242a;
+    --accent-foreground: #f7ece6;
+    --destructive: oklch(0.396 0.141 25.723);
+    --destructive-foreground: oklch(0.637 0.237 25.331);
+    --border: #33282b;
+    --input: #3b2f32;
+    --ring: #c4956f;
+    --chart-1: #c4956f;
+    --chart-2: #d98ca0;
+    --chart-3: #e2bf9f;
+    --chart-4: #b5576d;
+    --chart-5: #8a5a36;
+    --grafica: #d4a988;
+    --grafica-suave: #d4a9882e;
+    --grafica-rejilla: #33282b;
+    --grafica-texto: #b3a39e;
+    --grafica-fuerte: #f3ece9;
+    --marca: #7a3446;
+    --marca-oscuro: #652a3a;
+    --sobre-marca: #f7ece6;
+    --marca-texto: #ebc0ca;
+    --realce: #c4956f;
+    --realce-texto: #e2bf9f;
+    --sidebar: #3b1620;
+    --sidebar-foreground: #f2e4dc;
+    --sidebar-primary: #c4956f;
+    --sidebar-primary-foreground: #2a1015;
+    --sidebar-accent: #56222f;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #52242f;
+    --sidebar-ring: #c4956f;
+}
+
+/*
+ * Temas que cada usuario elige en el botón de la barra superior (components/selector-tema.tsx);
+ * se guardan en el navegador y se aplican como data-tema en <html>. Sin data-tema, o con
+ * "ayuntamiento", quedan los colores de arriba. Claro/oscuro (.dark) se combina con cualquiera.
+ */
+
+/* Clásico: el gris del starter kit, sin color de marca. */
+:root[data-tema='clasico']:not(.dark) {
+    --foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.145 0 0);
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
     --primary-foreground: oklch(0.985 0 0);
@@ -78,35 +184,36 @@
     --muted-foreground: oklch(0.556 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
+    --ring: oklch(0.708 0 0);
     --grafica: #2a78d6;
     --grafica-suave: #2a78d61f;
-    --radius: 0.625rem;
+    --grafica-rejilla: #ececea;
+    --grafica-texto: #6b6a66;
+    --grafica-fuerte: #0b0b0b;
+    --marca: #262626;
+    --marca-oscuro: #171717;
+    --sobre-marca: #fafafa;
+    --marca-texto: #262626;
+    --realce: #a3a3a3;
+    --realce-texto: #525252;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent: oklch(0.94 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
+:root.dark[data-tema='clasico'] {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
+    --card: oklch(0.17 0 0);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
+    --popover: oklch(0.17 0 0);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.985 0 0);
     --primary-foreground: oklch(0.205 0 0);
@@ -116,26 +223,169 @@
     --muted-foreground: oklch(0.708 0 0);
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
     --border: oklch(0.269 0 0);
     --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
+    --ring: oklch(0.556 0 0);
     --grafica: #3987e5;
     --grafica-suave: #3987e52e;
+    --grafica-rejilla: #2a2a28;
+    --grafica-texto: #a3a29b;
+    --grafica-fuerte: #f0efec;
+    --marca: #262626;
+    --marca-oscuro: #171717;
+    --sobre-marca: #fafafa;
+    --marca-texto: #e5e5e5;
+    --realce: #737373;
+    --realce-texto: #d4d4d4;
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Alto contraste: para baja visión. Negro sobre blanco, bordes y textos secundarios oscuros. */
+:root[data-tema='contraste']:not(.dark) {
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --popover: #ffffff;
+    --popover-foreground: #000000;
+    --primary: #4d0f22;
+    --primary-foreground: #ffffff;
+    --secondary: #eeeeee;
+    --secondary-foreground: #000000;
+    --muted: #f0f0f0;
+    --muted-foreground: #2b2b2b;
+    --accent: #e6e6e6;
+    --accent-foreground: #000000;
+    --border: #5c5c5c;
+    --input: #333333;
+    --ring: #000000;
+    --grafica: #4d0f22;
+    --grafica-suave: #4d0f2233;
+    --grafica-rejilla: #bdbdbd;
+    --grafica-texto: #1f1f1f;
+    --grafica-fuerte: #000000;
+    --marca: #4d0f22;
+    --marca-oscuro: #2e0814;
+    --sobre-marca: #ffffff;
+    --marca-texto: #4d0f22;
+    --realce: #000000;
+    --realce-texto: #000000;
+    --sidebar: #000000;
+    --sidebar-foreground: #ffffff;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #000000;
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: #000000;
+    --sidebar-border: #8a8a8a;
+    --sidebar-ring: #ffd400;
+}
+
+:root.dark[data-tema='contraste'] {
+    --background: #000000;
+    --foreground: #ffffff;
+    --card: #000000;
+    --card-foreground: #ffffff;
+    --popover: #0a0a0a;
+    --popover-foreground: #ffffff;
+    --primary: #ffd400;
+    --primary-foreground: #000000;
+    --secondary: #1f1f1f;
+    --secondary-foreground: #ffffff;
+    --muted: #1a1a1a;
+    --muted-foreground: #e0e0e0;
+    --accent: #262626;
+    --accent-foreground: #ffffff;
+    --border: #a3a3a3;
+    --input: #d4d4d4;
+    --ring: #ffd400;
+    --grafica: #ffd400;
+    --grafica-suave: #ffd40033;
+    --grafica-rejilla: #4d4d4d;
+    --grafica-texto: #e6e6e6;
+    --grafica-fuerte: #ffffff;
+    --marca: #000000;
+    --marca-oscuro: #000000;
+    --sobre-marca: #ffffff;
+    --marca-texto: #ffd400;
+    --realce: #ffd400;
+    --realce-texto: #ffd400;
+    --sidebar: #000000;
+    --sidebar-foreground: #ffffff;
+    --sidebar-primary: #ffd400;
+    --sidebar-primary-foreground: #000000;
+    --sidebar-accent: #ffd400;
+    --sidebar-accent-foreground: #000000;
+    --sidebar-border: #a3a3a3;
+    --sidebar-ring: #ffd400;
+}
+
+/* En alto contraste los bordes se ven siempre y el foco es grueso. */
+:root[data-tema='contraste'] :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+}
+
+:root.dark[data-tema='contraste'] .bg-marca {
+    border: 1px solid #ffffff;
+}
+
+/*
+ * Daltonismo: los estatus no dependen de verde contra rojo. Se cambian las paletas de Tailwind
+ * que usan (components/estatus-badge.tsx, tarjeta-indicador.tsx): bien = azul, falta algo =
+ * amarillo, falló = naranja, en proceso = rosa. El resto es el tema del Ayuntamiento.
+ */
+:root[data-tema='daltonismo'] {
+    --color-emerald-50: oklch(97% 0.014 254.604);
+    --color-emerald-100: oklch(93.2% 0.032 255.585);
+    --color-emerald-200: oklch(88.2% 0.059 254.128);
+    --color-emerald-300: oklch(80.9% 0.105 251.813);
+    --color-emerald-400: oklch(70.7% 0.165 254.624);
+    --color-emerald-500: oklch(62.3% 0.214 259.815);
+    --color-emerald-600: oklch(54.6% 0.245 262.881);
+    --color-emerald-700: oklch(48.8% 0.243 264.376);
+    --color-emerald-800: oklch(42.4% 0.199 265.638);
+    --color-emerald-900: oklch(37.9% 0.146 265.522);
+    --color-emerald-950: oklch(28.2% 0.091 267.935);
+    --color-red-50: oklch(98% 0.016 73.684);
+    --color-red-100: oklch(95.4% 0.038 75.164);
+    --color-red-200: oklch(90.1% 0.076 70.697);
+    --color-red-300: oklch(83.7% 0.128 66.29);
+    --color-red-400: oklch(75% 0.183 55.934);
+    --color-red-500: oklch(70.5% 0.213 47.604);
+    --color-red-600: oklch(64.6% 0.222 41.116);
+    --color-red-700: oklch(55.3% 0.195 38.402);
+    --color-red-800: oklch(47% 0.157 37.304);
+    --color-red-900: oklch(40.8% 0.123 38.172);
+    --color-red-950: oklch(26.6% 0.079 36.259);
+    --color-amber-50: oklch(98.7% 0.026 102.212);
+    --color-amber-100: oklch(97.3% 0.071 103.193);
+    --color-amber-200: oklch(94.5% 0.129 101.54);
+    --color-amber-300: oklch(90.5% 0.182 98.111);
+    --color-amber-400: oklch(85.2% 0.199 91.936);
+    --color-amber-500: oklch(79.5% 0.184 86.047);
+    --color-amber-600: oklch(68.1% 0.162 75.834);
+    --color-amber-700: oklch(55.4% 0.135 66.442);
+    --color-amber-800: oklch(47.6% 0.114 61.907);
+    --color-amber-900: oklch(42.1% 0.095 57.708);
+    --color-amber-950: oklch(28.6% 0.066 53.813);
+    --color-blue-100: oklch(94.8% 0.028 342.258);
+    --color-blue-200: oklch(89.9% 0.061 343.231);
+    --color-blue-300: oklch(82.3% 0.12 346.018);
+    --color-blue-800: oklch(45.9% 0.187 3.815);
+    --color-blue-900: oklch(40.8% 0.153 2.432);
+    --color-blue-950: oklch(28.4% 0.109 3.907);
+}
+
+/* Letra grande: todo el sistema está en rem, así que crece parejo (menú, tablas y formularios). */
+:root[data-letra='grande'] {
+    font-size: 112.5%;
 }
 
 @layer base {

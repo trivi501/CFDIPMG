@@ -33,20 +33,18 @@ const MEDIDAS: { value: Medida; label: string }[] = [
     { value: 'facturas', label: 'Facturas' },
 ];
 
-// Misma paleta que el panel de siemg: azul de la paleta categórica validada para cada tema.
-const PALETA = {
-    claro: {
-        serie: '#2a78d6',
-        rejilla: '#ececea',
-        texto: '#6b6a66',
-        fuerte: '#0b0b0b',
-    },
-    oscuro: {
-        serie: '#3987e5',
-        rejilla: '#2a2a28',
-        texto: '#a3a29b',
-        fuerte: '#f0efec',
-    },
+/**
+ * Colores de las gráficas, tomados del tema activo (variables --grafica* de app.css, en hex
+ * porque ApexCharts no sabe aclarar colores oklch para el degradado).
+ */
+type Colores = {
+    oscuro: boolean;
+    serie: string;
+    rejilla: string;
+    texto: string;
+    fuerte: string;
+    /** Cambia con el tema y el modo, para que ApexCharts redibuje con los colores nuevos. */
+    clave: string;
 };
 
 const dinero = (v: number) =>
@@ -93,32 +91,44 @@ function fechaDeMes(mes: string): Date {
     return new Date(anio, numero - 1, 1);
 }
 
-/** true cuando la app está en tema oscuro (clase `dark` en <html>); se actualiza al cambiar el tema. */
-function useEsOscuro() {
-    const [oscuro, setOscuro] = useState(
-        () =>
-            typeof document !== 'undefined' &&
-            document.documentElement.classList.contains('dark'),
-    );
+function leerColores(): Colores {
+    const raiz = document.documentElement;
+    const estilo = getComputedStyle(raiz);
+    const variable = (nombre: string) => estilo.getPropertyValue(nombre).trim();
+    const oscuro = raiz.classList.contains('dark');
+
+    return {
+        oscuro,
+        serie: variable('--grafica'),
+        rejilla: variable('--grafica-rejilla'),
+        texto: variable('--grafica-texto'),
+        fuerte: variable('--grafica-fuerte'),
+        clave: `${raiz.dataset.tema ?? ''}-${oscuro}`,
+    };
+}
+
+/** Colores del tema actual; se actualizan al cambiar de tema o entre claro y oscuro. */
+function useColores(): Colores {
+    const [colores, setColores] = useState(leerColores);
 
     useEffect(() => {
         const observador = new MutationObserver(() =>
-            setOscuro(document.documentElement.classList.contains('dark')),
+            setColores(leerColores()),
         );
         observador.observe(document.documentElement, {
             attributes: true,
-            attributeFilter: ['class'],
+            attributeFilter: ['class', 'data-tema'],
         });
 
         return () => observador.disconnect();
     }, []);
 
-    return oscuro;
+    return colores;
 }
 
 /** Opciones comunes de ApexCharts para todas las gráficas del panel (igual que en siemg). */
-function opcionesBase(oscuro: boolean, medida: Medida): ApexOptions {
-    const p = oscuro ? PALETA.oscuro : PALETA.claro;
+function opcionesBase(p: Colores, medida: Medida): ApexOptions {
+    const oscuro = p.oscuro;
 
     return {
         chart: {
@@ -245,7 +255,7 @@ function Segmentos<T extends string>({
                     className={cn(
                         'rounded px-2 py-1',
                         valor === opcion.value
-                            ? 'bg-foreground text-background'
+                            ? 'bg-primary text-primary-foreground shadow-xs'
                             : 'text-muted-foreground hover:text-foreground',
                     )}
                 >
@@ -260,20 +270,20 @@ function Segmentos<T extends string>({
 function Barras({
     filas,
     medida,
-    oscuro,
+    colores,
     clave,
 }: {
     filas: Fila[];
     medida: Medida;
-    oscuro: boolean;
+    colores: Colores;
     clave: string;
 }) {
     if (filas.length === 0) {
         return <SinDatos texto="No hay facturas en este periodo." alto={160} />;
     }
 
-    const p = oscuro ? PALETA.oscuro : PALETA.claro;
-    const base = opcionesBase(oscuro, medida);
+    const p = colores;
+    const base = opcionesBase(colores, medida);
     const opciones: ApexOptions = {
         ...base,
         chart: { ...base.chart, type: 'bar' },
@@ -322,7 +332,7 @@ function Barras({
 
     return (
         <Chart
-            key={`${clave}-${oscuro}-${medida}`}
+            key={`${clave}-${colores.clave}-${medida}`}
             type="bar"
             height={Math.max(160, filas.length * 44 + 40)}
             options={opciones}
@@ -340,11 +350,11 @@ function Barras({
 function Meses({
     meses,
     medida,
-    oscuro,
+    colores,
 }: {
     meses: Graficas['porMes'];
     medida: Medida;
-    oscuro: boolean;
+    colores: Colores;
 }) {
     if (meses.every((mes) => mes.facturas === 0)) {
         return (
@@ -355,7 +365,7 @@ function Meses({
         );
     }
 
-    const base = opcionesBase(oscuro, medida);
+    const base = opcionesBase(colores, medida);
     const opciones: ApexOptions = {
         ...base,
         chart: { ...base.chart, type: 'area' },
@@ -395,7 +405,7 @@ function Meses({
 
     return (
         <Chart
-            key={`meses-${oscuro}-${medida}`}
+            key={`meses-${colores.clave}-${medida}`}
             type="area"
             height={290}
             options={opciones}
@@ -411,7 +421,7 @@ function Meses({
 
 export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
     const [medida, setMedida] = useState<Medida>('monto');
-    const oscuro = useEsOscuro();
+    const colores = useColores();
 
     const cambiarPeriodo = (periodo: Graficas['periodo']) => {
         if (periodo === graficas.periodo) {
@@ -436,7 +446,7 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
         <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
                 <div className="flex items-center gap-3">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-marca/10 text-marca-texto dark:bg-marca/40">
                         <HandHeart className="size-5" />
                     </span>
                     <div>
@@ -468,7 +478,7 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
             <div className="grid gap-4 sm:grid-cols-3">
                 <TarjetaIndicador
                     icono={FileText}
-                    tono="violeta"
+                    tono="guinda"
                     titulo="Facturas en el periodo"
                     valor={graficas.totales.facturas.toLocaleString('es-MX')}
                     nota={periodoTexto}
@@ -482,7 +492,7 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
                 />
                 <TarjetaIndicador
                     icono={Building2}
-                    tono="azul"
+                    tono="cobre"
                     titulo="Departamentos con facturas"
                     valor={graficas.porArea.length.toLocaleString('es-MX')}
                     nota={periodoTexto}
@@ -498,7 +508,7 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
                     <Meses
                         meses={graficas.porMes}
                         medida={medida}
-                        oscuro={oscuro}
+                        colores={colores}
                     />
                 </Grafica>
 
@@ -507,7 +517,7 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
                         clave="areas"
                         filas={graficas.porArea}
                         medida={medida}
-                        oscuro={oscuro}
+                        colores={colores}
                     />
                 </Grafica>
             </div>
@@ -524,7 +534,7 @@ export function DashboardGraficas({ graficas }: { graficas: Graficas }) {
                                 clave={`usuarios-${area.id}`}
                                 filas={area.usuarios}
                                 medida={medida}
-                                oscuro={oscuro}
+                                colores={colores}
                             />
                         </Grafica>
                     ))}

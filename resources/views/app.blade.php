@@ -9,6 +9,12 @@
             (function() {
                 const appearance = '{{ $appearance ?? "system" }}';
 
+                // Tema de colores y letra que eligió el usuario (hooks/use-tema.tsx), antes de pintar.
+                try {
+                    document.documentElement.dataset.tema = localStorage.getItem('cfdi:tema') || 'ayuntamiento';
+                    document.documentElement.dataset.letra = localStorage.getItem('cfdi:letra') || 'normal';
+                } catch (e) {}
+
                 if (appearance === 'system') {
                     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 

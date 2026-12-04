@@ -4,16 +4,22 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
- * Colores de los indicadores del dashboard. Siguen el mismo significado que los estatus
- * (components/estatus-badge.tsx): verde = bien, ámbar = falta algo, rojo = falló, azul = facturación;
- * violeta para los apoyos y turquesa para el portal de autofactura.
+ * Colores de los indicadores del dashboard. Guinda y cobre son los del Ayuntamiento (guinda para la
+ * facturación y los apoyos, cobre para el portal de autofactura); verde, ámbar y rojo conservan el
+ * significado de los estatus (components/estatus-badge.tsx): bien, falta algo, falló.
  */
 export const TONOS_INDICADOR = {
-    azul: {
-        acento: 'bg-blue-500',
-        icono: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-        suave: 'bg-blue-50 dark:bg-blue-950/40',
-        texto: 'text-blue-700 dark:text-blue-300',
+    guinda: {
+        acento: 'bg-marca-texto',
+        icono: 'bg-marca/10 text-marca-texto dark:bg-marca/40',
+        suave: 'bg-marca/5 dark:bg-marca/20',
+        texto: 'text-marca-texto',
+    },
+    cobre: {
+        acento: 'bg-realce',
+        icono: 'bg-realce/15 text-realce-texto dark:bg-realce/20',
+        suave: 'bg-realce/10 dark:bg-realce/15',
+        texto: 'text-realce-texto',
     },
     verde: {
         acento: 'bg-emerald-500',
@@ -32,18 +38,6 @@ export const TONOS_INDICADOR = {
         icono: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
         suave: 'bg-red-50 dark:bg-red-950/40',
         texto: 'text-red-700 dark:text-red-300',
-    },
-    violeta: {
-        acento: 'bg-violet-500',
-        icono: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
-        suave: 'bg-violet-50 dark:bg-violet-950/40',
-        texto: 'text-violet-700 dark:text-violet-300',
-    },
-    turquesa: {
-        acento: 'bg-teal-500',
-        icono: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300',
-        suave: 'bg-teal-50 dark:bg-teal-950/40',
-        texto: 'text-teal-700 dark:text-teal-300',
     },
 } as const;
 
@@ -106,7 +100,7 @@ export function TarjetaIndicador({
                 href={href}
                 className={cn(
                     clases,
-                    'transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    'transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                 )}
             >
                 {contenido}
